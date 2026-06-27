@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Network Info</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --accent3: #d2a8ff;
+      --accent4: #ffa657;
+      --muted: #8b949e;
+      --text: #e6edf3;
+      --danger: #f85149;
+      --radius: 12px;
+      --gap: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      max-width: 900px;
+      margin: 0 auto 32px;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.875rem;
+      margin-top: 4px;
+    }
+
+    .refresh-btn {
+      float: right;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .refresh-btn:hover { background: var(--border); border-color: var(--accent); }
+
+    .grid {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: var(--gap);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: #484f58; }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-label .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .card-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      word-break: break-all;
+      line-height: 1.2;
+    }
+
+    .card-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .card-sub a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .card-sub a:hover { text-decoration: underline; }
+
+    .card.wide { grid-column: 1 / -1; }
+
+    .card.wide .card-value {
+      font-size: 1.1rem;
+      word-break: break-word;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover { color: var(--text); border-color: #484f58; }
+    .copy-btn.copied { color: var(--accent2); border-color: var(--accent2); }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+
+    .loading-text { color: var(--muted); font-size: 0.95rem; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-text { color: var(--danger); font-size: 0.95rem; }
+
+    .na-text { color: var(--muted); font-style: italic; font-size: 0.95rem; }
+
+    .section-title {
+      max-width: 900px;
+      margin: 28px auto 12px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    .flag {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+
+    footer {
+      max-width: 900px;
+      margin: 40px auto 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 500px) {
+      .card-value { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <button class="refresh-btn" onclick="loadAll()">↻ Refresh</button>
+  <h1>My Network Info</h1>
+  <p>Live data fetched from public APIs — updated on each load.</p>
+</header>
+
+<div class="section-title">IP Addresses</div>
+<div class="grid">
+  <div class="card" id="card-ipv4">
+    <div class="card-label"><span class="dot" style="background:#58a6ff"></span>IPv4 Address</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-ipv6">
+    <div class="card-label"><span class="dot" style="background:#d2a8ff"></span>IPv6 Address</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+</div>
+
+<div class="section-title">Geolocation</div>
+<div class="grid">
+  <div class="card" id="card-country">
+    <div class="card-label"><span class="dot" style="background:#3fb950"></span>Country</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-city">
+    <div class="card-label"><span class="dot" style="background:#3fb950"></span>City / Region</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-coords">
+    <div class="card-label"><span class="dot" style="background:#3fb950"></span>Coordinates</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-timezone">
+    <div class="card-label"><span class="dot" style="background:#3fb950"></span>Timezone</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+</div>
+
+<div class="section-title">Network</div>
+<div class="grid">
+  <div class="card" id="card-isp">
+    <div class="card-label"><span class="dot" style="background:#ffa657"></span>ISP / Organisation</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-asn">
+    <div class="card-label"><span class="dot" style="background:#ffa657"></span>ASN</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-connection">
+    <div class="card-label"><span class="dot" style="background:#ffa657"></span>Connection Type</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-dns">
+    <div class="card-label"><span class="dot" style="background:#ffa657"></span>DNS Server</div>
+    <div class="card-value loading-text"><span class="spinner"></span></div>
+    <div class="card-sub"></div>
+  </div>
+</div>
+
+<div class="section-title">Browser &amp; Device</div>
+<div class="grid">
+  <div class="card" id="card-browser">
+    <div class="card-label"><span class="dot" style="background:#79c0ff"></span>Browser</div>
+    <div class="card-value"></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-os">
+    <div class="card-label"><span class="dot" style="background:#79c0ff"></span>Operating System</div>
+    <div class="card-value"></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-screen">
+    <div class="card-label"><span class="dot" style="background:#79c0ff"></span>Screen</div>
+    <div class="card-value"></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card" id="card-lang">
+    <div class="card-label"><span class="dot" style="background:#79c0ff"></span>Language / Platform</div>
+    <div class="card-value"></div>
+    <div class="card-sub"></div>
+  </div>
+  <div class="card wide" id="card-ua">
+    <div class="card-label"><span class="dot" style="background:#79c0ff"></span>User Agent</div>
+    <div class="card-value"></div>
+  </div>
+</div>
+
+<footer>
+  IP &amp; geo data from <a href="https://ipwho.is" style="color:var(--muted)">ipwho.is</a>,
+  <a href="https://ipinfo.io" style="color:var(--muted)">ipinfo.io</a>,
+  <a href="https://api4.ipify.org" style="color:var(--muted)">ipify</a>, and
+  <a href="https://cloudflare-dns.com" style="color:var(--muted)">Cloudflare DoH</a>.
+  No data is stored or transmitted beyond what the APIs require.
+  <br>Refreshed at <span id="refresh-time">—</span>
+</footer>
+
+<script>
+  function setCard(id, value, sub = '', copyText = null) {
+    const card = document.getElementById(id);
+    card.querySelector('.card-value').innerHTML = value;
+    card.querySelector('.card-sub') && (card.querySelector('.card-sub').innerHTML = sub);
+    if (copyText) {
+      const existing = card.querySelector('.copy-btn');
+      if (!existing) {
+        const btn = document.createElement('button');
+        btn.className = 'copy-btn';
+        btn.textContent = 'Copy';
+        btn.onclick = () => {
+          navigator.clipboard.writeText(copyText).then(() => {
+            btn.textContent = 'Copied!';
+            btn.classList.add('copied');
+            setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+          });
+        };
+        card.appendChild(btn);
+      }
+    }
+  }
+
+  function errCard(id, msg = 'Unavailable') {
+    setCard(id, `<span class="error-text">${msg}</span>`);
+  }
+
+  function naCard(id, reason = 'Not available') {
+    setCard(id, `<span class="na-text">${reason}</span>`);
+  }
+
+  function parseBrowser(ua) {
+    if (/Edg\//.test(ua)) return ['Edge', ua.match(/Edg\/([\d.]+)/)?.[1]];
+    if (/OPR\//.test(ua)) return ['Opera', ua.match(/OPR\/([\d.]+)/)?.[1]];
+    if (/Chrome\//.test(ua)) return ['Chrome', ua.match(/Chrome\/([\d.]+)/)?.[1]];
+    if (/Safari\//.test(ua) && /Version\//.test(ua)) return ['Safari', ua.match(/Version\/([\d.]+)/)?.[1]];
+    if (/Firefox\//.test(ua)) return ['Firefox', ua.match(/Firefox\/([\d.]+)/)?.[1]];
+    return ['Unknown', ''];
+  }
+
+  function parseOS(ua) {
+    if (/Windows NT 10/.test(ua)) return 'Windows 10/11';
+    if (/Windows NT 6\.3/.test(ua)) return 'Windows 8.1';
+    if (/Windows NT 6\.1/.test(ua)) return 'Windows 7';
+    if (/Mac OS X ([\d_]+)/.test(ua)) {
+      const v = ua.match(/Mac OS X ([\d_]+)/)[1].replace(/_/g, '.');
+      return `macOS ${v}`;
+    }
+    if (/Android ([\d.]+)/.test(ua)) return `Android ${ua.match(/Android ([\d.]+)/)[1]}`;
+    if (/iPhone OS ([\d_]+)/.test(ua)) return `iOS ${ua.match(/iPhone OS ([\d_]+)/)[1].replace(/_/g, '.')}`;
+    if (/Linux/.test(ua)) return 'Linux';
+    return 'Unknown';
+  }
+
+  function countryFlag(code) {
+    if (!code || code.length !== 2) return '';
+    return String.fromCodePoint(
+      ...code.toUpperCase().split('').map(c => 0x1F1E0 - 65 + c.charCodeAt(0))
+    );
+  }
+
+  function loadBrowserInfo() {
+    const ua = navigator.userAgent;
+    const [browser, version] = parseBrowser(ua);
+    setCard('card-browser', browser, version ? `Version ${version}` : '');
+    setCard('card-os', parseOS(ua));
+    setCard('card-screen',
+      `${screen.width}×${screen.height}`,
+      `${window.innerWidth}×${window.innerHeight} viewport · ${window.devicePixelRatio}× DPR`
+    );
+    setCard('card-lang', navigator.language || 'Unknown', navigator.platform || '');
+    setCard('card-ua', `<span style="font-size:0.82rem;font-weight:400;word-break:break-all">${ua}</span>`);
+
+    const nav = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (nav) {
+      const type = nav.effectiveType || nav.type || 'Unknown';
+      const dl = nav.downlink ? `${nav.downlink} Mbps downlink` : '';
+      const rtt = nav.rtt ? ` · ${nav.rtt}ms RTT` : '';
+      setCard('card-connection', type.toUpperCase(), dl + rtt);
+    } else {
+      naCard('card-connection', 'API not supported');
+    }
+  }
+
+  async function loadIPv4() {
+    try {
+      const r = await fetch('https://api4.ipify.org?format=json');
+      const d = await r.json();
+      setCard('card-ipv4', d.ip, '', d.ip);
+      return d.ip;
+    } catch {
+      errCard('card-ipv4', 'Failed to fetch');
+      return null;
+    }
+  }
+
+  async function loadIPv6() {
+    try {
+      const r = await fetch('https://api6.ipify.org?format=json');
+      const d = await r.json();
+      setCard('card-ipv6', `<span style="font-size:1rem">${d.ip}</span>`, '', d.ip);
+    } catch {
+      naCard('card-ipv6', 'No IPv6 connectivity');
+    }
+  }
+
+  function applyGeoData(d) {
+    const flag = d.flag?.emoji || countryFlag(d.country_code);
+    setCard('card-country',
+      `<span class="flag">${flag}</span> ${d.country || d.country_name || 'Unknown'}`,
+      `${d.country_code || ''} · ${d.continent_code || ''}`
+    );
+
+    setCard('card-city',
+      d.city || 'Unknown',
+      [d.region, d.postal].filter(Boolean).join(' · ')
+    );
+
+    const lat = d.latitude ?? d.lat;
+    const lon = d.longitude ?? d.lon;
+    if (lat != null && lon != null) {
+      const la = Number(lat).toFixed(4), lo = Number(lon).toFixed(4);
+      setCard('card-coords', `${la}, ${lo}`,
+        `<a href="https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=12/${la}/${lo}" target="_blank" rel="noopener">View on map ↗</a>`
+      );
+    } else {
+      naCard('card-coords', 'Unavailable');
+    }
+
+    const tzId = d.timezone?.id || d.timezone;
+    let localTime = '';
+    try {
+      localTime = new Date().toLocaleTimeString('en-GB', {
+        timeZone: tzId, hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    } catch {}
+    const utc = d.timezone?.utc || d.utc_offset || '';
+    setCard('card-timezone', tzId || 'Unknown', localTime ? `Local time: ${localTime} · UTC${utc}` : `UTC${utc}`);
+
+    const conn = d.connection || {};
+    const isp = conn.isp || conn.org || d.org || '—';
+    const org = conn.org || isp;
+    const asn = conn.asn ? `AS${conn.asn}` : (d.asn || '—');
+    setCard('card-isp', isp, d.country || d.country_name || '');
+    setCard('card-asn', asn, conn.domain || '');
+  }
+
+  async function loadGeoAndISP(ip) {
+    // Primary: ipwho.is — free, no key, permissive CORS
+    try {
+      const url = ip ? `https://ipwho.is/${ip}` : 'https://ipwho.is/';
+      const r = await fetch(url);
+      const d = await r.json();
+      if (!d.success) throw new Error(d.message || 'API error');
+      applyGeoData(d);
+      return;
+    } catch {}
+
+    // Fallback: ipinfo.io
+    try {
+      const r = await fetch('https://ipinfo.io/json');
+      const d = await r.json();
+      if (d.bogon || d.error) throw new Error('bogon or error');
+      const [lat, lon] = (d.loc || ',').split(',');
+      const asnMatch = (d.org || '').match(/^(AS\d+)\s*(.*)/);
+      applyGeoData({
+        country: d.country,
+        country_code: d.country,
+        city: d.city,
+        region: d.region,
+        postal: d.postal,
+        latitude: lat,
+        longitude: lon,
+        timezone: d.timezone,
+        asn: asnMatch?.[1],
+        org: asnMatch?.[2] || d.org,
+      });
+      return;
+    } catch {}
+
+    ['card-country','card-city','card-coords','card-timezone','card-isp','card-asn']
+      .forEach(id => errCard(id, 'Failed to load'));
+  }
+
+  async function loadDNS() {
+    // DNS servers are not directly exposed to browser JS.
+    // We use a DNS-over-HTTPS query to Google's resolver (8.8.8.8) to
+    // detect what DNS server Google sees answering for a lookup that
+    // reveals the resolver's identity via the whoami.ds.akahelp.net trick,
+    // then fall back to listing likely resolvers via reverse lookup.
+    try {
+      // Try to detect DNS resolver via Cloudflare's DoH debug endpoint
+      const r = await fetch('https://cloudflare-dns.com/dns-query?name=whoami.cloudflare&type=TXT&ct=application/dns-json');
+      const d = await r.json();
+      if (d.Answer && d.Answer.length > 0) {
+        const txt = d.Answer.find(a => a.type === 16);
+        if (txt && txt.data) {
+          const resolver = txt.data.replace(/"/g, '');
+          setCard('card-dns',
+            `<span style="font-size:1rem">${resolver}</span>`,
+            'Resolver IP seen by Cloudflare DoH'
+          );
+          return;
+        }
+      }
+      throw new Error('No answer');
+    } catch {
+      // Fallback: try Google DoH
+      try {
+        const r2 = await fetch('https://dns.google/resolve?name=whoami.ds.akahelp.net&type=A');
+        const d2 = await r2.json();
+        const ans = d2.Answer && d2.Answer[0];
+        if (ans) {
+          setCard('card-dns',
+            `<span style="font-size:1rem">${ans.data}</span>`,
+            'Resolver IP seen by Google DoH'
+          );
+          return;
+        }
+        throw new Error('No answer');
+      } catch {
+        naCard('card-dns', 'Not accessible from browser');
+        document.getElementById('card-dns').querySelector('.card-sub').innerHTML =
+          'Browsers cannot read your OS DNS config directly';
+      }
+    }
+  }
+
+  async function loadAll() {
+    document.getElementById('refresh-time').textContent = new Date().toLocaleTimeString();
+    loadBrowserInfo();
+    const [ipv4] = await Promise.all([loadIPv4(), loadIPv6()]);
+    await Promise.all([loadGeoAndISP(ipv4), loadDNS()]);
+  }
+
+  loadAll();
+</script>
+</body>
+</html>
